@@ -803,6 +803,18 @@ function addHidden(name, value){
 {% endif %}
 
 fillPrice();
+
+// ─── Close suggestion boxes when clicking outside ───
+document.addEventListener('click', function(e){
+  [['customer_search','search_results'],['svc_search','svc_results'],['emp_search','emp_results']].forEach(function(pair){
+    var input = document.getElementById(pair[0]);
+    var box = document.getElementById(pair[1]);
+    if(!box || !input) return;
+    if(!box.contains(e.target) && e.target !== input){
+      box.style.display = 'none';
+    }
+  });
+});
 </script>
 
 <!-- ─── New Customer Modal ─── -->
