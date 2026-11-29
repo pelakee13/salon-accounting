@@ -1046,7 +1046,8 @@ def invoices_page():
     q = request.args.get("q", "").strip()
     if q:
         # search across ALL transactions (not just the selected month)
-        month_txns = [t for t in all_txns if q in t.get("customer","")]
+        nq = _norm_fa(q)
+        month_txns = [t for t in all_txns if nq in _norm_fa(t.get("customer",""))]
     from collections import OrderedDict
     invoice_groups = OrderedDict()
     idx_map = {id(t): i for i, t in enumerate(all_txns)}
@@ -1064,9 +1065,10 @@ def invoices_page():
     months = sorted(set(t["date"][:7] for t in all_txns), reverse=True)
     if f"{jy}/{jm:02d}" not in months: months.insert(0, f"{jy}/{jm:02d}")
     grand = sum(inv["total"] for inv in invoices)
+    cust_names = sorted(set(t.get("customer","") for t in all_txns if t.get("customer")))
     return render_template("invoices.html", invoices=invoices,
         month_str=month_str, months=months, employees=emps, selected_emp=emp_filter,
-        today=today, grand=grand, q=q)
+        today=today, grand=grand, q=q, cust_names=cust_names)
 
 # ─── Routes: Receivables (نسیه تسویه‌نشده) ───
 @app.route("/receivables")
@@ -1511,6 +1513,17 @@ def customer_history(name):
         services_used=dict(services_used))
 
 # ─── Routes: Customers ───
+_DIGIT_MAP = {ord(a): str(i) for i in range(10) for a in (chr(0x06F0+i), chr(0x0660+i))}
+
+def _norm_fa(s):
+    """نرمال‌سازی متن فارسی برای جستجو: حذف نیم‌فاصله/فاصله، ي/ك عربی، ارقام فارسی"""
+    import re as _re
+    s = str(s or "").translate(_DIGIT_MAP)
+    s = _re.sub(r"[\u200c\u200d\u200e\u200f\s]+", "", s)
+    for a, b in (("ي","ی"),("ك","ک"),("ة","ه"),("ى","ی"),("أ","ا"),("إ","ا"),("آ","ا")):
+        s = s.replace(a, b)
+    return s.lower()
+
 @app.route("/customers", methods=["GET","POST"])
 @login_required
 def customers_page():
@@ -1527,9 +1540,11 @@ def customers_page():
         save_customers(custs)
         return redirect(url_for("customers_page"))
     query = request.args.get("q","").strip().lower()
-    custs = get_customers()
+    all_customers = get_customers()
+    custs = all_customers
     if query:
-        custs = [c for c in custs if query in c["name"].lower() or query in c["phone"] or query in c["specialty"].lower()]
+        nq = _norm_fa(query)
+        custs = [c for c in custs if nq in _norm_fa(c["name"]) or query in c["phone"] or nq in _norm_fa(c["specialty"])]
     # Birthday customers: today OR within 2 days (Jalali)
     from datetime import timedelta as _td
     today_j = PersianDate.today_str()
@@ -1543,7 +1558,7 @@ def customers_page():
         if bd and len(bd) >= 5:
             if bd[5:] == today_j[5:] or bd[5:] == in2_md:
                 birthday_today.append(c["name"])
-    return render_template("customers.html", customers=custs, query=query, birthday_today=birthday_today)
+    return render_template("customers.html", customers=custs, query=query, birthday_today=birthday_today, all_customers=all_customers)
 
 @app.route("/customers/export")
 def export_customers():

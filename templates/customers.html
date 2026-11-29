@@ -18,8 +18,11 @@
 <div class="card">
   <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <form method="GET" style="display:flex;gap:8px;align-items:center;flex:1">
-      <input name="q" value="{{ query }}" placeholder="🔍 جستجوی نام، تلفن یا تخصص..." style="max-width:300px">
-      <button type="submit" class="btn btn-secondary btn-sm">جستجو</button>
+      <div style="position:relative;flex:1;max-width:300px">
+        <input name="q" id="cust_q" value="{{ query }}" placeholder="🔍 جستجوی نام، تلفن یا تخصص..." style="width:100%" autocomplete="off" oninput="custSuggest(this.value)" onfocus="custSuggest(this.value)">
+        <div id="cust_sugg" style="display:none;position:absolute;top:100%;right:0;left:0;margin-top:6px;max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;background:#fff;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,0.12)"></div>
+      </div>
+      <button type="submit" class="btn btn-secondary btn-sm">🔍 جستجو</button>
     </form>
     <a href="/customers/export" class="btn btn-success btn-sm">📥 خروجی اکسل</a>
   </div>
@@ -81,6 +84,35 @@
 
 <script>
 const custs = {{ customers | tojson }};
+const allCusts = {{ all_customers | tojson }};
+function normFa(s){
+  return (s||'').replace(/[\u200c\u200d\u200e\u200f\s]+/g,'')
+    .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه').replace(/ى/g,'ی')
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .toLowerCase();
+}
+function custSuggest(q){
+  const box = document.getElementById('cust_sugg');
+  const nq = normFa(q);
+  const matches = nq ? allCusts.filter(c => normFa(c.name).includes(nq) || (c.phone||'').includes(q.trim()) || normFa(c.specialty||'').includes(nq)) : allCusts;
+  if(!matches.length){ box.style.display='none'; return; }
+  box.innerHTML = matches.map(c =>
+    `<div onclick="pickCust('${encodeURIComponent(c.name)}')" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px" onmouseover="this.style.background='var(--primary-50)'" onmouseout="this.style.background='#fff'">
+      <strong>${c.name}</strong> ${c.phone?`<span style='color:var(--text-muted);font-size:11px'>(${c.phone})</span>`:''}
+    </div>`
+  ).join('');
+  box.style.display='block';
+}
+function pickCust(name){
+  document.getElementById('cust_q').value = decodeURIComponent(name);
+  document.getElementById('cust_sugg').style.display = 'none';
+  document.getElementById('cust_q').form.submit();
+}
+document.addEventListener('mousedown', function(e){
+  const box = document.getElementById('cust_sugg');
+  const inp = document.getElementById('cust_q');
+  if(box && !box.contains(e.target) && e.target !== inp) box.style.display = 'none';
+});
 function formatJalali(el){
   let cursor = el.selectionStart;
   let raw = el.value.replace(/[^0-9]/g,'');

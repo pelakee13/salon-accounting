@@ -6,8 +6,11 @@
 <div class="card" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
   <form method="GET" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
     <label style="font-size:13px">🔍 جستجو:</label>
-    <input name="q" value="{{ q or '' }}" placeholder="نام یا فامیل مشتری..." style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:180px">
-    <button class="btn btn-secondary btn-sm">🔍</button>
+    <div style="position:relative;width:180px">
+      <input name="q" id="inv_q" value="{{ q or '' }}" placeholder="نام یا فامیل مشتری..." style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px;width:100%" autocomplete="off" oninput="invSuggest(this.value)" onfocus="invSuggest(this.value)">
+      <div id="inv_sugg" style="display:none;position:absolute;top:100%;right:0;left:0;margin-top:6px;max-height:240px;overflow-y:auto;border:1px solid var(--border);border-radius:8px;background:#fff;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,0.12)"></div>
+    </div>
+    <button type="submit" class="btn btn-secondary btn-sm">🔍</button>
     <label style="font-size:13px">📅 ماه:</label>
     <select name="month" onchange="this.form.submit()" style="padding:8px 12px;border:1px solid var(--border);border-radius:8px;font-size:13px">
       {% for m in months %}<option value="{{ m }}" {% if m==month_str %}selected{% endif %}>{{ m }}</option>{% endfor %}
@@ -57,4 +60,36 @@
 {% if not invoices %}
 <div class="card"><div class="empty">فاکتوری در این ماه ثبت نشده</div></div>
 {% endif %}
+
+<script>
+const invCusts = {{ cust_names | tojson }};
+function normFa(s){
+  return (s||'').replace(/[\u200c\u200d\u200e\u200f\s]+/g,'')
+    .replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/ة/g,'ه').replace(/ى/g,'ی')
+    .replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d))
+    .toLowerCase();
+}
+function invSuggest(q){
+  const box = document.getElementById('inv_sugg');
+  const nq = normFa(q);
+  const matches = nq ? invCusts.filter(n => normFa(n).includes(nq)) : invCusts;
+  if(!matches.length){ box.style.display='none'; return; }
+  box.innerHTML = matches.map(n =>
+    `<div onclick="pickInvCust('${encodeURIComponent(n)}')" style="padding:10px 14px;cursor:pointer;border-bottom:1px solid var(--border);font-size:13px" onmouseover="this.style.background='var(--primary-50)'" onmouseout="this.style.background='#fff'">
+      <strong>${n}</strong>
+    </div>`
+  ).join('');
+  box.style.display='block';
+}
+function pickInvCust(name){
+  document.getElementById('inv_q').value = decodeURIComponent(name);
+  document.getElementById('inv_sugg').style.display = 'none';
+  document.getElementById('inv_q').form.submit();
+}
+document.addEventListener('mousedown', function(e){
+  const box = document.getElementById('inv_sugg');
+  const inp = document.getElementById('inv_q');
+  if(box && !box.contains(e.target) && e.target !== inp) box.style.display = 'none';
+});
+</script>
 {% endblock %}
