@@ -323,11 +323,11 @@ function searchCustomer(q){
   // Show all customers if query empty (on focus)
   let matches;
   if(!q){
-    matches = customersData.slice(0, 10);
+    matches = customersData;
   } else {
     matches = customersData.filter(c =>
       (c.name && c.name.includes(q)) || (c.phone && c.phone.includes(q))
-    ).slice(0, 10);
+    );
   }
   if(!matches.length){ box.style.display='none'; return; }
   box.innerHTML = matches.map(c =>
@@ -362,9 +362,9 @@ function searchService(q){
   const box = document.getElementById('svc_results');
   let matches;
   if(!q){
-    matches = servicesData.slice(0, 10);
+    matches = servicesData;
   } else {
-    matches = servicesData.filter(s => s.name.includes(q)).slice(0, 10);
+    matches = servicesData.filter(s => s.name.includes(q));
   }
   if(!matches.length){ box.style.display='none'; return; }
   box.innerHTML = matches.map(s =>
@@ -391,9 +391,9 @@ function searchEmployee(q){
   const box = document.getElementById('emp_results');
   let matches;
   if(!q){
-    matches = employeesData.slice(0, 10);
+    matches = employeesData;
   } else {
-    matches = employeesData.filter(e => (e.name && e.name.includes(q)) || (e.specialty && e.specialty.includes(q))).slice(0, 10);
+    matches = employeesData.filter(e => (e.name && e.name.includes(q)) || (e.specialty && e.specialty.includes(q)));
   }
   if(!matches.length){ box.style.display='none'; return; }
   box.innerHTML = matches.map(e =>
