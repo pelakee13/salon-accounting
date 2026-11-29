@@ -804,8 +804,8 @@ function addHidden(name, value){
 
 fillPrice();
 
-// ─── Close suggestion boxes when clicking outside ───
-document.addEventListener('click', function(e){
+// ─── Close suggestion boxes when clicking outside (mousedown/touchstart — reliable on mobile) ───
+function closeAllBoxes(e){
   [['customer_search','search_results'],['svc_search','svc_results'],['emp_search','emp_results']].forEach(function(pair){
     var input = document.getElementById(pair[0]);
     var box = document.getElementById(pair[1]);
@@ -813,6 +813,19 @@ document.addEventListener('click', function(e){
     if(!box.contains(e.target) && e.target !== input){
       box.style.display = 'none';
     }
+  });
+}
+document.addEventListener('mousedown', closeAllBoxes);
+document.addEventListener('touchstart', closeAllBoxes, {passive:true});
+
+// Re-open list reliably even if input never lost focus (mobile quirk)
+['customer_search','svc_search','emp_search'].forEach(function(id){
+  var el = document.getElementById(id);
+  if(!el) return;
+  el.addEventListener('click', function(){
+    if(id === 'customer_search') searchCustomer(this.value);
+    else if(id === 'svc_search') searchService(this.value);
+    else searchEmployee(this.value);
   });
 });
 </script>
