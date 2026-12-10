@@ -431,6 +431,15 @@ function saveNewCustomer(){
   const birth_date = document.getElementById('nc_birth').value.trim();
   const note = document.getElementById('nc_note').value.trim();
   if(!name){ alert('نام مشتری الزامی است'); return; }
+  // 🟡 هشدار تشابه اسمی (شماره فرق داره → فقط هشدار، نه بلاک)
+  const nq = (name||'').replace(/[\u200c\u200d\s]+/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();
+  const npn = (phone||'').replace(/[۰-۹]/g, x => '۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).replace(/\D/g,'').replace(/^98/,'').replace(/^0/,'');
+  const sim = customersData.find(c => {
+    const cn = (c.name||'').replace(/[\u200c\u200d\s]+/g,'').replace(/ي/g,'ی').replace(/ك/g,'ک').toLowerCase();
+    const cp = (c.phone||'').replace(/[۰-۹]/g, x => '۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).replace(/\D/g,'').replace(/^98/,'').replace(/^0/,'');
+    return cn && nq && cn !== nq && (cn.includes(nq) || nq.includes(cn)) && (!npn || !cp || npn !== cp);
+  });
+  if(sim && !confirm('⚠️ مشتری مشابه‌ای با این نام هست: «' + sim.name + '»' + (sim.phone ? ' — ' + sim.phone : '') + '\nممکنه همون مشتری باشه یا دو نفر هم‌نام.\nمطمئنی مشتری جدیده؟')) return;
   fetch('/api/customers/add', {
     method:'POST', headers:{'Content-Type':'application/json'},
     body: JSON.stringify({name, phone, specialty, birth_date, note})

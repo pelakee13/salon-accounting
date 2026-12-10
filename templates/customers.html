@@ -2,6 +2,10 @@
 {% block content %}
 <h1 class="page-title">📒 دفترچه مشتریان</h1>
 
+{% if error %}
+<div class="card" style="border:2px solid #e74c3c;background:#fdecea;color:#c0392b;font-weight:600">{{ error }}</div>
+{% endif %}
+
 {% if birthday_today %}
 <div class="card" style="background:linear-gradient(135deg,#fff3e0,#ffe0b2);border:2px solid #ffb74d">
   <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
@@ -64,7 +68,7 @@
 <div id="modal" class="modal-overlay">
   <div class="modal-content">
     <h3 id="modal_title">افزودن مشتری</h3>
-    <form method="POST">
+    <form method="POST" onsubmit="return checkDupCust()">
       <input type="hidden" name="action" id="f_action" value="add">
       <input type="hidden" name="idx" id="f_idx" value="">
       <label>نام *</label><input name="name" id="f_name" required>
@@ -113,6 +117,35 @@ document.addEventListener('mousedown', function(e){
   const inp = document.getElementById('cust_q');
   if(box && !box.contains(e.target) && e.target !== inp) box.style.display = 'none';
 });
+function normPhoneFa(p){
+  let d = (p||'').replace(/[۰-۹]/g, x => '۰۱۲۳۴۵۶۷۸۹'.indexOf(x)).replace(/\D/g,'');
+  if(d.startsWith('98')) d = d.slice(2);
+  if(d.startsWith('0')) d = d.slice(1);
+  return d;
+}
+function checkDupCust(){
+  const name = document.getElementById('f_name').value.trim();
+  const phone = document.getElementById('f_phone').value.trim();
+  const idx = document.getElementById('f_action').value === 'edit' ? document.getElementById('f_idx').value : '-1';
+  const np = normPhoneFa(phone);
+  // 🔴 شماره تکراری = همان مشتری → جلوگیری
+  if(np && np.length >= 8){
+    const dup = allCusts.find((c,i) => String(i) !== String(idx) && normPhoneFa(c.phone) === np);
+    if(dup){
+      alert('⚠️ این شماره تلفن قبلاً برای «' + dup.name + '» ثبت شده.\nمشتری تکراری ساخته نمی‌شود.');
+      return false;
+    }
+  }
+  // 🟡 اسم مشابه، شماره فرق داره → فقط هشدار
+  const nq = normFa(name);
+  if(nq){
+    const sim = allCusts.find((c,i) => String(i) !== String(idx) && normFa(c.name) !== nq && (normFa(c.name).includes(nq) || nq.includes(normFa(c.name))));
+    if(sim){
+      return confirm('⚠️ مشتری مشابه‌ای با این نام هست: «' + sim.name + '»' + (sim.phone ? ' — ' + sim.phone : '') + '\nممکنه همون مشتری باشه یا دو نفر هم‌نام.\nمطمئنی مشتری جدیده؟');
+    }
+  }
+  return true;
+}
 function formatJalali(el){
   let cursor = el.selectionStart;
   let raw = el.value.replace(/[^0-9]/g,'');

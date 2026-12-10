@@ -1524,6 +1524,28 @@ def _norm_fa(s):
         s = s.replace(a, b)
     return s.lower()
 
+def _norm_phone(p):
+    """نرمال‌سازی شماره تلفن: 0912... / 912... / +98912... → همه یکی"""
+    d = re.sub(r"\D", "", str(p or "").translate(_DIGIT_MAP))
+    if d.startswith("98"): d = d[2:]
+    if d.startswith("0"): d = d[1:]
+    return d
+
+def _find_dup_customer(custs, name, phone, exclude_idx=None):
+    """شناسایی مشتری تکراری با شماره تماس (نه اسم).
+    خروجی: (phone_dup, name_sims) — شماره یکی = همان مشتری؛ اسم شبیه = فقط هشدار"""
+    np = _norm_phone(phone)
+    nq = _norm_fa(name)
+    phone_dup = None; name_sims = []
+    for i, c in enumerate(custs):
+        if exclude_idx is not None and i == exclude_idx: continue
+        if np and len(np) >= 8 and _norm_phone(c.get("phone","")) == np:
+            phone_dup = c
+        cn = _norm_fa(c.get("name",""))
+        if cn == nq or (min(len(cn), len(nq)) >= 4 and (nq in cn or cn in nq)):
+            name_sims.append(c)
+    return phone_dup, name_sims
+
 @app.route("/customers", methods=["GET","POST"])
 @login_required
 def customers_page():
@@ -1531,10 +1553,20 @@ def customers_page():
         action = request.form.get("action")
         custs = get_customers()
         if action == "add":
-            custs.append({"name":request.form["name"],"phone":request.form.get("phone",""),"specialty":request.form.get("specialty",""),"join_date":PersianDate.today_str(),"birth_date":_norm_birth_date(request.form.get("birth_date","")),"visit_count":int(request.form.get("visits","0") or 0),"note":request.form.get("note",""),"points":0})
+            nm = request.form.get("name","").strip()
+            ph = request.form.get("phone","").strip()
+            dup, _sims = _find_dup_customer(custs, nm, ph)
+            if dup:
+                return render_template("customers.html", customers=custs, query="", birthday_today=[], all_customers=custs, error=f"⚠️ این شماره تلفن قبلاً برای «{dup['name']}» ثبت شده — مشتری تکراری ساخته نشد")
+            custs.append({"name":nm,"phone":ph,"specialty":request.form.get("specialty",""),"join_date":PersianDate.today_str(),"birth_date":_norm_birth_date(request.form.get("birth_date","")),"visit_count":int(request.form.get("visits","0") or 0),"note":request.form.get("note",""),"points":0})
         elif action == "edit":
             idx = int(request.form["idx"])
-            custs[idx] = {"name":request.form["name"],"phone":request.form.get("phone",""),"specialty":request.form.get("specialty",""),"join_date":custs[idx]["join_date"],"birth_date":_norm_birth_date(request.form.get("birth_date",custs[idx].get("birth_date",""))),"visit_count":int(request.form.get("visits","0") or 0),"note":request.form.get("note",""),"points":custs[idx].get("points",0)}
+            nm = request.form.get("name","").strip()
+            ph = request.form.get("phone","").strip()
+            dup, _sims = _find_dup_customer(custs, nm, ph, exclude_idx=idx)
+            if dup:
+                return render_template("customers.html", customers=custs, query="", birthday_today=[], all_customers=custs, error=f"⚠️ این شماره تلفن متعلق به «{dup['name']}» است — تغییرات ذخیره نشد")
+            custs[idx] = {"name":nm,"phone":ph,"specialty":request.form.get("specialty",""),"join_date":custs[idx]["join_date"],"birth_date":_norm_birth_date(request.form.get("birth_date",custs[idx].get("birth_date",""))),"visit_count":int(request.form.get("visits","0") or 0),"note":request.form.get("note",""),"points":custs[idx].get("points",0)}
         elif action == "delete":
             custs.pop(int(request.form["idx"]))
         save_customers(custs)
@@ -1850,8 +1882,9 @@ def api_customers_add():
     if not name:
         return jsonify({"ok": False, "error": "نام مشتری الزامی است"}), 400
     custs = get_customers()
-    if any(c["name"] == name for c in custs):
-        return jsonify({"ok": False, "error": "این مشتری قبلاً ثبت شده"}), 409
+    dup, _sims = _find_dup_customer(custs, name, phone)
+    if dup:
+        return jsonify({"ok": False, "error": f"⚠️ این شماره تلفن قبلاً برای «{dup['name']}» ثبت شده — مشتری تکراری ساخته نشد"}), 409
     custs.append({
         "name": name, "phone": phone, "specialty": specialty,
         "join_date": PersianDate.today_str(), "birth_date": birth_date,
