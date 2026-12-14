@@ -1557,7 +1557,7 @@ def customers_page():
             ph = request.form.get("phone","").strip()
             dup, _sims = _find_dup_customer(custs, nm, ph)
             if dup:
-                return render_template("customers.html", customers=custs, query="", birthday_today=[], all_customers=custs, error=f"⚠️ این شماره تلفن قبلاً برای «{dup['name']}» ثبت شده — مشتری تکراری ساخته نشد")
+                return render_template("customers.html", customers=custs, rows=list(enumerate(custs)), query="", birthday_today=[], all_customers=custs, error=f"⚠️ این شماره تلفن قبلاً برای «{dup['name']}» ثبت شده — مشتری تکراری ساخته نشد")
             custs.append({"name":nm,"phone":ph,"specialty":request.form.get("specialty",""),"join_date":PersianDate.today_str(),"birth_date":_norm_birth_date(request.form.get("birth_date","")),"visit_count":int(request.form.get("visits","0") or 0),"note":request.form.get("note",""),"points":0})
         elif action == "edit":
             idx = int(request.form["idx"])
@@ -1565,7 +1565,7 @@ def customers_page():
             ph = request.form.get("phone","").strip()
             dup, _sims = _find_dup_customer(custs, nm, ph, exclude_idx=idx)
             if dup:
-                return render_template("customers.html", customers=custs, query="", birthday_today=[], all_customers=custs, error=f"⚠️ این شماره تلفن متعلق به «{dup['name']}» است — تغییرات ذخیره نشد")
+                return render_template("customers.html", customers=custs, rows=list(enumerate(custs)), query="", birthday_today=[], all_customers=custs, error=f"⚠️ این شماره تلفن متعلق به «{dup['name']}» است — تغییرات ذخیره نشد")
             custs[idx] = {"name":nm,"phone":ph,"specialty":request.form.get("specialty",""),"join_date":custs[idx]["join_date"],"birth_date":_norm_birth_date(request.form.get("birth_date",custs[idx].get("birth_date",""))),"visit_count":int(request.form.get("visits","0") or 0),"note":request.form.get("note",""),"points":custs[idx].get("points",0)}
         elif action == "delete":
             custs.pop(int(request.form["idx"]))
@@ -1573,10 +1573,11 @@ def customers_page():
         return redirect(url_for("customers_page"))
     query = request.args.get("q","").strip().lower()
     all_customers = get_customers()
-    custs = all_customers
+    rows = list(enumerate(all_customers))
     if query:
         nq = _norm_fa(query)
-        custs = [c for c in custs if nq in _norm_fa(c["name"]) or query in c["phone"] or nq in _norm_fa(c["specialty"])]
+        rows = [(i,c) for i,c in rows if nq in _norm_fa(c["name"]) or query in c["phone"] or nq in _norm_fa(c["specialty"])]
+    custs = [c for _,c in rows]
     # Birthday customers: today OR within 2 days (Jalali)
     from datetime import timedelta as _td
     today_j = PersianDate.today_str()
@@ -1590,7 +1591,7 @@ def customers_page():
         if bd and len(bd) >= 5:
             if bd[5:] == today_j[5:] or bd[5:] == in2_md:
                 birthday_today.append(c["name"])
-    return render_template("customers.html", customers=custs, query=query, birthday_today=birthday_today, all_customers=all_customers)
+    return render_template("customers.html", customers=custs, rows=rows, query=query, birthday_today=birthday_today, all_customers=all_customers)
 
 @app.route("/customers/export")
 def export_customers():

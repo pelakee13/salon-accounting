@@ -37,7 +37,7 @@
   <table>
     <thead><tr><th>نام</th><th>تلفن</th><th>تخصص</th><th>تاریخ عضویت</th><th>تاریخ تولد</th><th>مراجعه</th><th>یادداشت</th><th>عملیات</th></tr></thead>
     <tbody>
-    {% for c in customers %}
+    {% for i, c in rows %}
     <tr>
       <td><a href="/customer/{{ c.name }}" style="color:var(--primary);font-weight:600">{{ c.name }}</a></td>
       <td>{{ c.phone }}</td>
@@ -47,9 +47,9 @@
       <td>{{ c.visit_count }}</td>
       <td>{{ c.note }}</td>
       <td style="white-space:nowrap">
-        <button class="btn btn-secondary btn-sm" style="min-width:40px;min-height:36px" onclick="editCust({{ loop.index0 }},'{{ c.name }}','{{ c.phone }}','{{ c.specialty }}',{{ c.visit_count }},'{{ c.note }}','{{ c.birth_date or '' }}')">✏️</button>
+        <button class="btn btn-secondary btn-sm" style="min-width:40px;min-height:36px" onclick="editCust({{ i }},'{{ c.name }}','{{ c.phone }}','{{ c.specialty }}',{{ c.visit_count }},'{{ c.note }}','{{ c.birth_date or '' }}')">✏️</button>
         <form method="POST" style="display:inline" onsubmit="return confirm('آیا از حذف {{ c.name }} اطمینان دارید؟')">
-          <input type="hidden" name="action" value="delete"><input type="hidden" name="idx" value="{{ loop.index0 }}">
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="idx" value="{{ i }}">
           <button class="btn btn-danger btn-sm" style="min-width:40px;min-height:36px">❌</button>
         </form>
       </td>
